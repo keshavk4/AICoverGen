@@ -65,7 +65,7 @@ def yt_download(link):
         'format': 'bestaudio',
         'outtmpl': '%(title)s',
         'nocheckcertificate': True,
-        'ignoreerrors': True,
+        'ignoreerrors': False,
         'no_warnings': True,
         'quiet': True,
         'extractaudio': True,
@@ -73,6 +73,8 @@ def yt_download(link):
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         result = ydl.extract_info(link, download=True)
+        if result is None:
+            raise ValueError(f'Failed to download audio from {link}')
         download_path = ydl.prepare_filename(result, outtmpl='%(title)s.mp3')
 
     return download_path

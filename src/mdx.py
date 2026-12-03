@@ -66,7 +66,7 @@ class MDX:
 
         # Set the device and the provider (CPU or CUDA)
         self.device = torch.device(f'cuda:{processor}') if processor >= 0 else torch.device('cpu')
-        self.provider = ['CUDAExecutionProvider'] if processor >= 0 else ['CPUExecutionProvider']
+        self.provider = ['CUDAExecutionProvider', 'CPUExecutionProvider'] if processor >= 0 else ['CPUExecutionProvider']
 
         self.model = params
 
@@ -236,11 +236,15 @@ class MDX:
 
 
 def run_mdx(model_params, output_dir, model_path, filename, exclude_main=False, exclude_inversion=False, suffix=None, invert_suffix=None, denoise=False, keep_orig=True, m_threads=2):
-    device = torch.device('cuda:0') if torch.cuda.is_available() else torch.device('cpu')
+    has_cuda = torch.cuda.is_available()
+    device = torch.device('cuda:0') if has_cuda else torch.device('cpu')
 
-    device_properties = torch.cuda.get_device_properties(device)
-    vram_gb = device_properties.total_memory / 1024**3
-    m_threads = 1 if vram_gb < 8 else 2
+    if has_cuda:
+        device_properties = torch.cuda.get_device_properties(device)
+        vram_gb = device_properties.total_memory / 1024**3
+        m_threads = 1 if vram_gb < 8 else 2
+    else:
+        m_threads = 1
 
     model_hash = MDX.get_hash(model_path)
     mp = model_params.get(model_hash)
@@ -253,7 +257,7 @@ def run_mdx(model_params, output_dir, model_path, filename, exclude_main=False, 
         compensation=mp["compensate"]
     )
 
-    mdx_sess = MDX(model_path, model)
+    mdx_sess = MDX(model_path, model, processor=0 if has_cuda else -1)
     wave, sr = librosa.load(filename, mono=False, sr=44100)
     # normalizing input wave gives better output
     peak = max(np.max(wave), abs(np.min(wave)))

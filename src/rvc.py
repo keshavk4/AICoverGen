@@ -2,8 +2,9 @@ from multiprocessing import cpu_count
 from pathlib import Path
 
 import torch
-from fairseq import checkpoint_utils
+import torch.nn as nn
 from scipy.io import wavfile
+from transformers import HubertModel
 
 from infer_pack.models import (
     SynthesizerTrnMs256NSFsid,
@@ -95,9 +96,23 @@ class Config:
         return x_pad, x_query, x_center, x_max
 
 
-def load_hubert(device, is_half, model_path):
-    models, saved_cfg, task = checkpoint_utils.load_model_ensemble_and_task([model_path], suffix='', )
-    hubert = models[0]
+class HubertModelWithFinalProj(HubertModel):
+    def __init__(self, config):
+        super().__init__(config)
+        self.final_proj = nn.Linear(config.hidden_size, config.classifier_proj_size)
+
+    def extract_features(self, source, padding_mask=None, output_layer=12):
+        attention_mask = ~padding_mask if padding_mask is not None else None
+        outputs = self(
+            source,
+            attention_mask=attention_mask,
+            output_hidden_states=True,
+        )
+        return (outputs.hidden_states[output_layer],)
+
+
+def load_hubert(device, is_half, model_path=None):
+    hubert = HubertModelWithFinalProj.from_pretrained("lengyue233/content-vec-best")
     hubert = hubert.to(device)
 
     if is_half:
@@ -110,7 +125,7 @@ def load_hubert(device, is_half, model_path):
 
 
 def get_vc(device, is_half, config, model_path):
-    cpt = torch.load(model_path, map_location='cpu')
+    cpt = torch.load(model_path, map_location='cpu', weights_only=False)
     if "config" not in cpt or "weight" not in cpt:
         raise ValueError(f'Incorrect format for {model_path}. Use a voice model trained using RVC v2 instead.')
 
