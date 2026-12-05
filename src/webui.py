@@ -94,7 +94,7 @@ def upload_local_model(zip_path, dir_name, progress=gr.Progress()):
         if os.path.exists(extraction_folder):
             raise gr.Error(f'Voice model directory {dir_name} already exists! Choose a different name for your voice model.')
 
-        zip_name = zip_path.name
+        zip_name = zip_path.name if hasattr(zip_path, 'name') else zip_path
         progress(0.5, desc='[~] Extracting zip...')
         extract_zip(extraction_folder, zip_name)
         return f'[+] {dir_name} Model successfully uploaded!'
@@ -144,7 +144,8 @@ def swap_visibility():
 
 
 def process_file_upload(file):
-    return file.name, gr.update(value=file.name)
+    file_path = file.name if hasattr(file, 'name') else file
+    return file_path, gr.update(value=file_path)
 
 
 def show_hop_slider(pitch_detection_algo):
@@ -227,7 +228,7 @@ if __name__ == '__main__':
             with gr.Row():
                 clear_btn = gr.ClearButton(value='Clear', components=[song_input, rvc_model, keep_files, local_file])
                 generate_btn = gr.Button("Generate", variant='primary')
-                ai_cover = gr.Audio(label='AI Cover', show_share_button=False)
+                ai_cover = gr.Audio(label='AI Cover')
 
             ref_btn.click(update_models_list, None, outputs=rvc_model)
             is_webui = gr.Number(value=1, visible=False)
